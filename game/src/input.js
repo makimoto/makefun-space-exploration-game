@@ -32,6 +32,10 @@ export function createInput(canvas, toLogical, unlockAudio) {
       if (!event.repeat) actionQueue.push({ type: 'scan', point: pointer });
     } else if (code === 'Enter') {
       if (!event.repeat) actionQueue.push({ type: 'restart' });
+    } else if (code === 'KeyP') {
+      if (!event.repeat) actionQueue.push({ type: 'pause' });
+    } else if (code === 'KeyM') {
+      if (!event.repeat) actionQueue.push({ type: 'mute' });
     } else {
       return;
     }

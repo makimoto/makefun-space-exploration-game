@@ -10,7 +10,7 @@ import {
   COURSE_BUTTON, FLIGHT, FRAME, FUEL, MAP, REPLAY_BUTTON, SCAN, SCAN_BUTTON, SITE_CARD, STAR, STORM,
 } from './config.js';
 import { TRAITS } from './discoveries.js';
-import { drawBanner, drawCard, drawControls, drawDebrief, drawHud, drawLog } from './hud.js';
+import { drawBanner, drawCard, drawControls, drawDebrief, drawHud, drawLog, drawPaused } from './hud.js';
 import { contains } from './input.js';
 import { bakeMap } from './map-art.js';
 import { distance, siteAt, siteById, SITES, SURVEY_SITES } from './starmap.js';
@@ -309,7 +309,7 @@ export function createRenderer(canvas, seed = 1) {
     return inside ? { x, y } : null;
   }
 
-  function draw(state, { pointer = null, offset = 0, tick = state.tick } = {}) {
+  function draw(state, { pointer = null, offset = 0, tick = state.tick, paused = false } = {}) {
     prepareArt(state);
     const card = siteById(state.cardId);
     const pointerOnCard = card && contains(SITE_CARD, pointer);
@@ -327,6 +327,7 @@ export function createRenderer(canvas, seed = 1) {
     paintMap(context, artCanvas, state, hovered, tick);
     drawLog(context, state, offset);
     drawControls(context, state, state.debrief ? null : pointer);
+    if (paused && !state.debrief) drawPaused(context);
     if (state.debrief) {
       drawDebrief(context, state, pointer);
     } else {

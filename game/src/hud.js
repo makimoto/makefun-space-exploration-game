@@ -170,6 +170,24 @@ export function drawBanner(ctx, state) {
   if (bonusYield) text(ctx, bonusYield, 889, 210, { size: 13, align: 'right', weight: 700, color });
 }
 
+// The pause plate: drawn only while the shell holds the simulation, never
+// in the screenshot scenes. The mission clock, the drift and the scan pulse
+// all freeze with it — pausing is a true hold, not a slow-down.
+export function drawPaused(ctx) {
+  box(ctx, MAP.x + 1, MAP.y + 1, MAP.width - 2, MAP.height - 2, '#070b1a26', null, 9);
+  const plate = { x: 364, y: 352, width: 220, height: 96 };
+  ctx.save();
+  ctx.shadowColor = '#02040dea';
+  ctx.shadowBlur = 22;
+  ctx.shadowOffsetY = 6;
+  box(ctx, plate.x, plate.y, plate.width, plate.height, '#121a2efa', INK.border, 10);
+  ctx.restore();
+  text(ctx, 'PAUSED', plate.x + plate.width / 2, plate.y + 42,
+    { size: 21, face: SANS, weight: 800, tracking: 2.4, align: 'center', color: INK.white });
+  text(ctx, 'Press P to resume', plate.x + plate.width / 2, plate.y + 68,
+    { size: 12.5, face: SANS, align: 'center', color: INK.muted });
+}
+
 export function drawControls(ctx, state, pointer) {
   box(ctx, MAP.x, 712, MAP.width, 64, INK.panel, INK.border, 9);
   const keyCap = (rect, label, size = 11) => {

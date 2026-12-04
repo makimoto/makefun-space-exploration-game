@@ -6,6 +6,7 @@
 export function createAudio() {
   let context;
   let lastEngineBlip = -Infinity;
+  let muted = false;
 
   function unlock() {
     try {
@@ -21,7 +22,7 @@ export function createAudio() {
   // One shaped tone: pitch glides from -> to over `length` seconds, with a
   // fast attack and an exponential fade so it reads as a blip, not a beep.
   function tone(from, to, length, volume, delay = 0, type = 'sine') {
-    if (context?.state !== 'running') return;
+    if (muted || context?.state !== 'running') return;
     const startAt = context.currentTime + delay;
     const oscillator = context.createOscillator();
     const gain = context.createGain();
@@ -63,11 +64,18 @@ export function createAudio() {
   // The engine is a soft periodic thump while the burn lasts, throttled so
   // it pulses rather than drones.
   function engine(burning) {
-    if (!burning || context?.state !== 'running') return;
+    if (!burning || muted || context?.state !== 'running') return;
     if (context.currentTime - lastEngineBlip < 0.26) return;
     lastEngineBlip = context.currentTime;
     tone(124, 56, 0.13, 0.023, 0, 'triangle');
   }
 
-  return { unlock, cue, engine };
+  // The M key's whole job: flip the mute and say which side it landed on, so
+  // the shell can tell the pilot through the status line.
+  function toggleMute() {
+    muted = !muted;
+    return muted;
+  }
+
+  return { unlock, cue, engine, toggleMute };
 }

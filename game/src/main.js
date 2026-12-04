@@ -177,6 +177,7 @@ function startGame(canvas, status) {
     audio.cue(kind);
   });
   let frozen = stageShot(params.get('shot'), mission);
+  let paused = false;
   let logOffset = 0;
   let ambientTick = 0;
   let accumulator = 0;
@@ -187,6 +188,7 @@ function startGame(canvas, status) {
       pointer: frozen ? null : input.pointer,
       offset: logOffset,
       tick: frozen ? mission.state.tick : ambientTick,
+      paused,
     });
   }
 
@@ -194,15 +196,38 @@ function startGame(canvas, status) {
     mission.reset();
     if (frozen) window.__SHOT_READY__ = false;
     frozen = false;
+    paused = false;
     logOffset = 0;
     ambientTick = 0;
     accumulator = 0;
     if (status) status.textContent = 'Kestrel is ready at Wayfarer Dock.';
   }
 
+  // P holds the whole simulation — clock, drift and pulse alike — and the
+  // window losing focus does the same, so an interrupted pilot never comes
+  // back to a mission that flew itself into the star.
+  function togglePaused() {
+    if (frozen || mission.state.debrief) return;
+    paused = !paused;
+    accumulator = 0;
+    if (status) status.textContent = paused ? 'Expedition paused.' : 'Expedition resumed.';
+  }
+  window.addEventListener('blur', () => {
+    if (!paused && !frozen && mission.state.active && !mission.state.debrief) togglePaused();
+  });
+
   function handleAction(action) {
     const state = mission.state;
     const { point } = action;
+    if (action.type === 'mute') {
+      const nowMuted = audio.toggleMute();
+      if (status) status.textContent = nowMuted ? 'Sound muted.' : 'Sound on.';
+      return;
+    }
+    if (action.type === 'pause') {
+      togglePaused();
+      return;
+    }
     const wantsRestart = action.type === 'restart'
       || (action.type === 'click' && contains(REPLAY_BUTTON, point));
     if (state.debrief && wantsRestart) {
@@ -244,16 +269,23 @@ function startGame(canvas, status) {
     const logLengthBefore = mission.state.log.length;
     for (const action of input.takeActions()) handleAction(action);
     if (!frozen && !document.hidden) {
-      accumulator += elapsed;
-      ambientTick += elapsed * TICKS_PER_SECOND;
-      const direction = input.direction();
-      while (accumulator >= STEP) {
-        mission.advance(direction);
-        accumulator -= STEP;
+      if (paused) {
+        // Held: repaint the frozen chart with the pause plate over it; the
+        // simulation, the ambient tick and the engine note all stay silent.
+        paint();
+        audio.engine(false);
+      } else {
+        accumulator += elapsed;
+        ambientTick += elapsed * TICKS_PER_SECOND;
+        const direction = input.direction();
+        while (accumulator >= STEP) {
+          mission.advance(direction);
+          accumulator -= STEP;
+        }
+        if (mission.state.log.length !== logLengthBefore) logOffset = 0;
+        audio.engine(mission.state.ship.burn > 0);
+        paint();
       }
-      if (mission.state.log.length !== logLengthBefore) logOffset = 0;
-      audio.engine(mission.state.ship.burn > 0);
-      paint();
     }
     window.requestAnimationFrame(frame);
   }

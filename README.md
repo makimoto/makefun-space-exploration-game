@@ -25,6 +25,8 @@ Fly within docking range of Wayfarer Dock to file your survey. Your score starts
 | Space or Scan button | Scan a nearby site or an in-range course target. Point at a site and press Space to aim directly. |
 | Set course on a site card | Mark that site as the course target. |
 | Mouse wheel over the ship's log | Review older entries. |
+| P | Pause the expedition (the window losing focus pauses it too). |
+| M | Mute or unmute the synthesized audio cues. |
 | Enter or the debrief button | Fly again after debrief. |
 
 ## Sites and traits
