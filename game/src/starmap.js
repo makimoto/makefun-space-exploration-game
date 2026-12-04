@@ -10,7 +10,7 @@ export const SITES = [
   },
   {
     id: 'rook', name: 'Rook Belt', type: 'asteroids', className: 'ASTEROID FIELD',
-    x: 307, y: 540, radius: 34, hue: '#ceb6a1', labelX: 330, labelY: 599,
+    x: 338, y: 540, radius: 34, hue: '#ceb6a1', labelX: 348, labelY: 599,
     trait: 'ore', reward: { salvage: 4 }, description: 'Nickel recovered from the rubble.',
   },
   {
@@ -20,7 +20,7 @@ export const SITES = [
   },
   {
     id: 'rime', name: 'Rime', type: 'ice', className: 'ICE MOON',
-    x: 613, y: 247, radius: 29, hue: '#a0e7ff', labelX: 613, labelY: 301,
+    x: 613, y: 247, radius: 29, hue: '#a0e7ff', labelX: 613, labelY: 319,
     trait: 'ice', reward: { fuel: 40 }, description: 'Fly inside the intake ring to refuel.',
   },
   {
@@ -35,7 +35,7 @@ export const SITES = [
   },
   {
     id: 'verdancy', name: 'Verdancy', type: 'desert', className: 'RUST DESERT',
-    x: 821, y: 334, radius: 47, hue: '#c8fa98', labelX: 825, labelY: 404,
+    x: 821, y: 334, radius: 47, hue: '#e0a282', labelX: 825, labelY: 404,
     trait: 'garden', reward: { science: 30 }, description: 'A living oasis beneath the rust dunes.',
   },
 ];

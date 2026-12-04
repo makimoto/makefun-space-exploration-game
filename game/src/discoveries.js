@@ -12,7 +12,7 @@ export const TRAITS = {
 
 export function surveyYield(site) {
   const { data, salvage, science, fuel, hull } = site.reward;
-  if (fuel) return `refuel +${fuel}`;
+  if (fuel) return `+${fuel} FUEL`;
   if (hull) return `−${hull}% HULL risk`;
   const gains = [];
   if (data) gains.push(`+DATA ${data}`);

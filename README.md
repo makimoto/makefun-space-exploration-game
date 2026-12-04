@@ -10,11 +10,11 @@ Pilot Kestrel from Wayfarer Dock, survey a single star system, and bring home wh
 
 Run `node serve.ts` with Node.js 22 or later, then open the game in a desktop browser. [Play locally](http://localhost:8080)
 
-Thrust to launch and start the clock. Kestrel keeps drifting when you let go, and the star bends your trajectory. Use short burns and counter-thrust to leave fuel for the return leg.
+Thrust to launch and start the clock. Kestrel keeps drifting when you let go, and the star bends your trajectory. Its corona deflects the ship and damages the hull on contact. Use short burns and counter-thrust to leave fuel for the return leg.
 
 Scan a site within 122 chart units to reveal its trait. After discovering Rime's fuel ice, fly inside its intake ring to collect up to 40 fuel. Survey the outer sites for the largest rewards.
 
-Fly back within docking range of Wayfarer Dock to file your survey, or keep exploring until Sol 30. Your grade comes from DATA + SALVAGE + SCIENCE − elapsed SOLS.
+Fly within docking range of Wayfarer Dock to file your survey. Your score starts at DATA + SALVAGE + SCIENCE − elapsed SOLS. An expedition still out at Sol 30 loses 12 points and can earn up to Grade B. Hull failure or an empty tank ends the expedition at Grade C and forfeits all salvage plus half of both data and science, rounding each loss up.
 
 ## Controls
 

@@ -1,7 +1,7 @@
 import { createAudio } from './audio.js';
 import {
   COURSE_BUTTON, FLIGHT, FUEL, LOG, REPLAY_BUTTON, SCAN, SCAN_BUTTON, SITE_CARD,
-  SOL_LIMIT, STEP, STORM, TICKS_PER_SECOND, TICKS_PER_SOL,
+  SOL_LIMIT, STAR, STEP, STORM, TICKS_PER_SECOND, TICKS_PER_SOL,
 } from './config.js';
 import { collectIce, drawFuel } from './fuel.js';
 import { contains, createInput } from './input.js';
@@ -26,7 +26,7 @@ export function createMission(emit = () => {}) {
       tick: 0, active: false, departed: false, debrief: null,
       ship: createShip(), inventory: createInventory(), log: createLog(),
       charted: new Set(), harvested: new Set(), storms: new Set(),
-      courseId: null, cardId: null, pulse: null, discovery: null,
+      courseId: null, cardId: null, pulse: null, discovery: null, scanNoticeUntil: 0,
     };
     warningTicks = new Map();
   }
@@ -50,14 +50,15 @@ export function createMission(emit = () => {}) {
       state.ship.vy = 0;
     }
     state.debrief = debriefFor(state, reason);
-    report('flight', message);
+    report(reason === 'lost' ? 'warning' : 'flight', message);
     emit('debrief', `Expedition grade ${state.debrief.grade}. Score ${state.debrief.score}. Press Enter to fly again.`);
   }
 
-  function setCourse(id) {
+  function setCourse(id, { openCard = true } = {}) {
     if (state.debrief || !siteById(id)) return;
     state.courseId = id;
-    state.cardId = id;
+    if (openCard) state.cardId = id;
+    state.scanNoticeUntil = 0;
   }
 
   function scan(aimId) {
@@ -66,9 +67,14 @@ export function createMission(emit = () => {}) {
       warn('docked', 'Thrust to launch Kestrel first.');
       return;
     }
-    const result = fireScan(state, aimId);
-    if (result === 'fired') emit('scan', state.log[0].text);
-    else if (result !== 'busy') warn(`range-${result.id}`, `${result.name} is outside scan range.`);
+    const { status, target } = fireScan(state, aimId);
+    state.scanNoticeUntil = 0;
+    if (status === 'fired') emit('scan', `Pulse sent toward ${target.name}.`);
+    if (status === 'range') warn(`range-${target.id}`, `${target.name} is outside scan range.`);
+    if (status === 'surveyed') {
+      state.scanNoticeUntil = state.tick + 2 * TICKS_PER_SECOND;
+      emit('status', 'Already surveyed.');
+    }
   }
 
   function checkSites() {
@@ -98,13 +104,14 @@ export function createMission(emit = () => {}) {
     state.tick += 1;
     const fuelBefore = state.inventory.fuel;
     const throttle = thrusting ? drawFuel(state.inventory) : 0;
-    const hitBoundary = advanceShip(state.ship, direction, throttle);
+    const { hitBoundary, hitCorona } = advanceShip(state.ship, direction, throttle);
     if (hitBoundary) warn('chart', 'Chart limit · drift deflected.');
+    if (hitCorona) {
+      state.inventory.hull = Math.max(0, state.inventory.hull - STAR.coronaDamage);
+      report('warning', `Wayfarer Star corona · −${STAR.coronaDamage}% hull · deflected outward.`);
+    }
     if (fuelBefore > FUEL.warning && state.inventory.fuel <= FUEL.warning) {
       report('warning', `Fuel below ${FUEL.warning} · conserve thrust.`);
-    }
-    if (fuelBefore > 0 && state.inventory.fuel === 0) {
-      report('warning', 'Tank dry · Kestrel is drifting.');
     }
 
     if (advanceScan(state)) emit('discovery', state.log[0].text);
@@ -114,6 +121,7 @@ export function createMission(emit = () => {}) {
     if (homeRange > FLIGHT.departureRadius) state.departed = true;
     if (state.inventory.hull === 0) finish('lost', 'Hull failed · expedition archived.');
     else if (state.departed && homeRange <= FLIGHT.dockingRadius) finish('docked', 'Docked at Wayfarer · survey filed.');
+    else if (state.inventory.fuel === 0) finish('lost', 'Tank dry · expedition lost.');
     else if (state.tick >= SOL_LIMIT * TICKS_PER_SOL) finish('expired', 'Sol 30 reached · survey filed.');
     else if (state.tick === (SOL_LIMIT - 2) * TICKS_PER_SOL) {
       report('warning', 'Two sols remain on the mission clock.');

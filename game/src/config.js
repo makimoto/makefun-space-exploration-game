@@ -12,7 +12,10 @@ export const TICKS_PER_SOL = 3 * TICKS_PER_SECOND;
 export const SOL_LIMIT = 30;
 export const SURVEY_BANNER_TICKS = 3 * TICKS_PER_SECOND;
 
-export const STAR = { x: 468, y: 425, radius: 60, pull: 280000, softening: 103 };
+export const STAR = {
+  x: 468, y: 425, radius: 60, pull: 280000, softening: 103,
+  coronaRadius: 82, coronaDamage: 12, coronaKick: 34,
+};
 export const FLIGHT = {
   thrust: 66,
   maxSpeed: 105,

@@ -1,6 +1,5 @@
 import { SCAN } from './config.js';
 import { discover } from './discoveries.js';
-import { record } from './log.js';
 import { distance, siteById, SURVEY_SITES } from './starmap.js';
 
 export function scanTarget(state, aimId) {
@@ -30,17 +29,19 @@ export function scanTarget(state, aimId) {
   return course?.trait ? course : nearest;
 }
 
+export function scanInFlight(state) {
+  return state.pulse !== null && state.tick - state.pulse.tick < SCAN.answerTicks;
+}
+
 export function fireScan(state, aimId) {
-  if (state.pulse) return 'busy';
   const target = scanTarget(state, aimId);
-  if (distance(state.ship, target) > SCAN.range) {
-    state.cardId = target.id;
-    return target;
-  }
-  state.pulse = { id: target.id, tick: state.tick, x: state.ship.x, y: state.ship.y };
+  const surveyed = state.charted.has(target.id);
+  if (!surveyed && scanInFlight(state)) return { status: 'busy', target };
   state.cardId = target.id;
-  record(state, 'scan', `Pulse sent toward ${target.name}.`);
-  return 'fired';
+  if (surveyed) return { status: 'surveyed', target };
+  if (distance(state.ship, target) > SCAN.range) return { status: 'range', target };
+  state.pulse = { id: target.id, tick: state.tick, x: state.ship.x, y: state.ship.y };
+  return { status: 'fired', target };
 }
 
 export function advanceScan(state) {
