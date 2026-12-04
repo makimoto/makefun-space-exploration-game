@@ -1,8 +1,14 @@
-export const SITES = [
-  {
-    id: 'dock', name: 'Wayfarer Dock', type: 'station', className: 'HOME STATION',
-    x: 145, y: 421, radius: 22, hue: '#a5e4ed', labelX: 145, labelY: 474,
-  },
+// starmap.js — the Wayfarer chart: eight hand-authored places and nothing
+// procedural. Positions, sizes and label anchors are placed by hand so every
+// body reads at a glance and the two richest sites sit far enough out that
+// reaching them is a fuel decision, not a stroll.
+
+const DOCK = {
+  id: 'dock', name: 'Wayfarer Dock', type: 'station', className: 'HOME STATION',
+  x: 145, y: 421, radius: 22, hue: '#a5e4ed', labelX: 145, labelY: 474,
+};
+
+const SURVEYED_BODIES = [
   {
     id: 'nacre', name: 'Nacre', type: 'ocean', className: 'OCEAN WORLD',
     x: 284, y: 333, radius: 34, hue: '#60e1cf', labelX: 284, labelY: 394,
@@ -40,21 +46,29 @@ export const SITES = [
   },
 ];
 
-export const HOME = SITES[0];
-export const SURVEY_SITES = SITES.slice(1);
-const byId = new Map(SITES.map((site) => [site.id, site]));
+export const SITES = [DOCK, ...SURVEYED_BODIES];
+export const HOME = DOCK;
+export const SURVEY_SITES = SURVEYED_BODIES;
+
+const INDEX = new Map(SITES.map((site) => [site.id, site]));
 
 export function siteById(id) {
-  return byId.get(id) ?? null;
+  return INDEX.get(id) ?? null;
 }
 
 export function distance(a, b) {
   return Math.hypot(a.x - b.x, a.y - b.y);
 }
 
+// Hit-testing forgivingly: a click lands on a site if it falls inside the
+// body's disc (with a margin) or on its two-line label beneath it.
 export function siteAt(point) {
-  return SITES.find((site) =>
-    distance(point, site) <= site.radius + 12 ||
-    (Math.abs(point.x - site.labelX) <= 57 &&
-      point.y >= site.labelY - 15 && point.y <= site.labelY + 19)) ?? null;
+  const hit = SITES.find((site) => {
+    const onBody = distance(point, site) <= site.radius + 12;
+    const onLabel = Math.abs(point.x - site.labelX) <= 57
+      && point.y >= site.labelY - 15
+      && point.y <= site.labelY + 19;
+    return onBody || onLabel;
+  });
+  return hit ?? null;
 }
