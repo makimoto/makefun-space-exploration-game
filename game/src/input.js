@@ -32,7 +32,9 @@ export function createInput(canvas, toLogical, unlockAudio) {
       if (!event.repeat) actionQueue.push({ type: 'scan', point: pointer });
     } else if (code === 'Enter') {
       if (!event.repeat) actionQueue.push({ type: 'restart' });
-    } else if (code === 'KeyP') {
+    } else if (code === 'KeyP' || code === 'Escape') {
+      // Escape only ever resumes or pauses — it never confirms anything —
+      // so sharing P's action is safe.
       if (!event.repeat) actionQueue.push({ type: 'pause' });
     } else if (code === 'KeyM') {
       if (!event.repeat) actionQueue.push({ type: 'mute' });

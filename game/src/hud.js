@@ -11,7 +11,7 @@ import {
 import { TRAITS, surveyYield } from './discoveries.js';
 import { contains } from './input.js';
 import { scanInFlight } from './scan.js';
-import { distance, siteById } from './starmap.js';
+import { distance, siteById, SURVEY_SITES } from './starmap.js';
 
 const ROW_HEIGHT = 59;
 // Log kind -> [label, ink]. The kind strings are written by log.js entries.
@@ -172,19 +172,25 @@ export function drawBanner(ctx, state) {
 
 // The pause plate: drawn only while the shell holds the simulation, never
 // in the screenshot scenes. The mission clock, the drift and the scan pulse
-// all freeze with it — pausing is a true hold, not a slow-down.
-export function drawPaused(ctx) {
+// all freeze with it — pausing is a true hold, not a slow-down. The plate
+// restates where the expedition stands, so resuming is a decision made with
+// the fuel and the clock in view, not from memory.
+export function drawPaused(ctx, state) {
   box(ctx, MAP.x + 1, MAP.y + 1, MAP.width - 2, MAP.height - 2, '#070b1a26', null, 9);
-  const plate = { x: 364, y: 352, width: 220, height: 96 };
+  const plate = { x: 349, y: 340, width: 250, height: 120 };
   ctx.save();
   ctx.shadowColor = '#02040dea';
   ctx.shadowBlur = 22;
   ctx.shadowOffsetY = 6;
   box(ctx, plate.x, plate.y, plate.width, plate.height, '#121a2efa', INK.border, 10);
   ctx.restore();
-  text(ctx, 'PAUSED', plate.x + plate.width / 2, plate.y + 42,
+  const centreX = plate.x + plate.width / 2;
+  text(ctx, 'PAUSED', centreX, plate.y + 40,
     { size: 21, face: SANS, weight: 800, tracking: 2.4, align: 'center', color: INK.white });
-  text(ctx, 'Press P to resume', plate.x + plate.width / 2, plate.y + 68,
+  const standing = `SOL ${solAt(state.tick)} / ${SOL_LIMIT} · FUEL ${Math.round(state.inventory.fuel)} · ${state.charted.size} / ${SURVEY_SITES.length} SURVEYED`;
+  text(ctx, standing, centreX, plate.y + 66,
+    { size: 11.5, align: 'center', tracking: 0.6, color: INK.cyan });
+  text(ctx, 'Press P to resume', centreX, plate.y + 92,
     { size: 12.5, face: SANS, align: 'center', color: INK.muted });
 }
 

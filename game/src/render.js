@@ -327,7 +327,7 @@ export function createRenderer(canvas, seed = 1) {
     paintMap(context, artCanvas, state, hovered, tick);
     drawLog(context, state, offset);
     drawControls(context, state, state.debrief ? null : pointer);
-    if (paused && !state.debrief) drawPaused(context);
+    if (paused && !state.debrief) drawPaused(context, state);
     if (state.debrief) {
       drawDebrief(context, state, pointer);
     } else {
