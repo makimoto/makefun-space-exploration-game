@@ -1,18 +1,17 @@
-// A working best-game-01 entry (Node 22, standard library only): the game is this directory's
+// KESTREL DRIFT — a make.fun entry (Node 22, standard library only): the game is this directory's
 // game/ folder, plain static files a desktop browser loads offline (game/index.html and its ES
-// modules, no library and no network request), and the program hands it in. It copies game/ and
+// modules, no library and no network request), and this program hands it in. It copies game/ and
 // screenshots/ from beside this file to /output and writes /output/dossier.json, the summary the
-// judge reads, with the vendored make.fun library. A starting point, not a winner: Block Dodger, a
-// plain 2D canvas game where a paddle dodges falling blocks and catches coins, with a title screen,
-// score, lives and levels, game over and restart, flat colours and no sound. Build your own game
-// (any genre, any library you vendor under game/, or none), put your 3 or 4 PNG or JPEG screenshots
-// in screenshots/ (the first by name is the cover) and run it.
+// judge reads, with the vendored make.fun library. The game: a top-down survey expedition across
+// one star system — thrust with real drift, scan eight hand-authored sites, refuel only at fuel
+// ice, and dock home by Sol 30; the four screenshots in screenshots/ are frozen moments of one
+// canonical seeded flight (the first by name is the cover).
 //
 // Serve it locally with `node serve.ts`, then open http://localhost:8080.
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
-import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { closeSync, lstatSync, openSync, readdirSync, readSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -49,6 +48,29 @@ try {
   // grader keeps a run's output from you, so a local run (above) is where you read this before you submit.
   console.error(refusalReport(out, 'game', caps, err));
   process.exitCode = 1;
+}
+
+// ---- KESTREL DRIFT entry summary (added for this entry; advisory only) ----
+// The judge meets this game through its screenshots first, so after a clean
+// dossier build, cross-check the shot plan in shots.json against the images
+// actually handed in and say, in one line, what was submitted. This never
+// changes the dossier or the exit code: a mismatch is worth a warning on a
+// local run, not a refusal of an entry buildDossier already accepted.
+if (process.exitCode !== 1) {
+  const shotPlanPath = join(here, 'shots.json');
+  const handedIn = existsSync(join(out, 'screenshots'))
+    ? readdirSync(join(out, 'screenshots')).filter((name) => !name.startsWith('.')).sort()
+    : [];
+  let planned: string[] = [];
+  try {
+    const plan = JSON.parse(readFileSync(shotPlanPath, 'utf8')) as { screenshots?: { file?: string }[] };
+    planned = (plan.screenshots ?? []).map((shot) => shot.file ?? '').filter((file) => file !== '');
+  } catch {
+    console.error('main.ts: shots.json could not be read; entry summary skipped');
+  }
+  const missing = planned.filter((file) => !handedIn.includes(file));
+  if (missing.length > 0) console.error(`main.ts: shots.json plans ${missing.join(', ')}, not present in screenshots/`);
+  console.log(`KESTREL DRIFT entry: ${handedIn.length} screenshot(s) handed in (${handedIn.join(', ')}); dossier written to ${join(out, 'dossier.json')}`);
 }
 
 // ---- dossier refusals: this block is the same in every make.fun game and app kit's main.ts ----
