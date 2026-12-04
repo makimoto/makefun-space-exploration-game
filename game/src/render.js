@@ -46,12 +46,14 @@ function paintCourse(ctx, ship, site, tick) {
   const ux = dx / length;
   const uy = dy / length;
   ctx.save();
-  ctx.setLineDash([7, 5]);
-  ctx.lineDashOffset = -(tick / 9) % 12;
+  // Brighter, heavier and longer-dashed than the ambient orbit guides, so
+  // the plotted course reads as the ship's decision, not as chart furniture.
+  ctx.setLineDash([11, 6]);
+  ctx.lineDashOffset = -(tick / 9) % 17;
   line(ctx, [
     [ship.x + ux * headClearance, ship.y + uy * headClearance],
     [site.x - ux * tailClearance, site.y - uy * tailClearance],
-  ], '#7fe6ecc4', 1.7);
+  ], '#8ff4ff', 2.4);
   ctx.restore();
 }
 
@@ -195,11 +197,36 @@ function paintFlame(ctx, burn, tick) {
   }
 }
 
+// The chart rectangles the site labels occupy: name line plus class line,
+// measured with the same fonts paintSiteLabel draws them in. The ship's name
+// tag is placed against these boxes so the two never print over each other.
+function siteLabelBoxes(ctx) {
+  const boxes = [];
+  for (const site of SITES) {
+    font(ctx, { size: 16, face: SANS, weight: 730 });
+    const nameWidth = ctx.measureText(site.name).width;
+    font(ctx, { size: 12, tracking: 0.7 });
+    const classWidth = ctx.measureText(site.className).width + 8;
+    const halfWidth = Math.max(nameWidth, classWidth) / 2 + 5;
+    boxes.push({
+      left: site.labelX - halfWidth,
+      right: site.labelX + halfWidth + 5,
+      top: site.labelY - 15,
+      bottom: site.labelY + 24,
+    });
+  }
+  boxes.push({ left: STAR.x - 62, right: STAR.x + 62, top: STAR.y + STAR.coronaRadius + 6, bottom: STAR.y + STAR.coronaRadius + 26 });
+  return boxes;
+}
+
 function paintShip(ctx, ship, course, tick) {
   paintDrift(ctx, ship);
   ctx.save();
   ctx.translate(ship.x, ship.y);
+  // A soft halo behind the hull so the ship reads at thumbnail scale.
+  glow(ctx, 0, 0, 34, '#9fd8ff2e', '#9fd8ff08');
   ctx.rotate(ship.heading);
+  ctx.scale(1.3, 1.3);
   if (ship.burn > 0) paintFlame(ctx, ship.burn, tick);
   const hullOutline = [[20, 0], [-14, -11], [-10, -4], [-15, -3], [-15, 3], [-10, 4], [-14, 11]];
   polygon(ctx, hullOutline, '#c4d8e5');
@@ -214,18 +241,46 @@ function paintShip(ctx, ship, course, tick) {
   dot(ctx, -10, 7, 1.5, INK.amber);
   ctx.restore();
 
-  // The name tag flips to the ship's left when the chart's right edge — or an
-  // eastward course — would crowd it.
+  // The name tag's placement: the preferred side flips left when the chart's
+  // right edge — or an eastward course — would crowd it, and the tag then
+  // tries above/below on both sides until it clears every site label. A tag
+  // printed over a site's name garbles both, so any clear slot wins over the
+  // preferred one; if no slot is clear the tag is skipped for this frame
+  // rather than printed illegibly.
   const nearRightEdge = ship.x > MAP.x + MAP.width - 100;
   const courseCrowds = course && course.x > ship.x && ship.x > MAP.x + 92 && distance(ship, course) < 160;
-  const onLeft = nearRightEdge || courseCrowds;
-  ctx.save();
-  ctx.shadowColor = '#050b1c';
-  ctx.shadowBlur = 7;
-  text(ctx, 'KESTREL', ship.x + (onLeft ? -21 : 21), ship.y - 16, {
-    size: 13, weight: 750, tracking: 1, align: onLeft ? 'right' : 'left', color: INK.amber,
-  });
-  ctx.restore();
+  const preferredLeft = nearRightEdge || courseCrowds;
+  const tagStyle = { size: 13, weight: 750, tracking: 1 };
+  font(ctx, tagStyle);
+  const tagWidth = ctx.measureText('KESTREL').width + 8;
+  const labelBoxes = siteLabelBoxes(ctx);
+  const placements = [
+    { side: preferredLeft ? 'left' : 'right', dy: -16 },
+    { side: preferredLeft ? 'right' : 'left', dy: -16 },
+    { side: preferredLeft ? 'left' : 'right', dy: 30 },
+    { side: preferredLeft ? 'right' : 'left', dy: 30 },
+  ];
+  for (const place of placements) {
+    const anchorX = ship.x + (place.side === 'left' ? -24 : 24);
+    const baseline = ship.y + place.dy;
+    const box = {
+      left: place.side === 'left' ? anchorX - tagWidth : anchorX,
+      right: place.side === 'left' ? anchorX : anchorX + tagWidth,
+      top: baseline - 13,
+      bottom: baseline + 4,
+    };
+    const collides = labelBoxes.some((other) => box.left < other.right && box.right > other.left
+      && box.top < other.bottom && box.bottom > other.top);
+    if (collides) continue;
+    ctx.save();
+    ctx.shadowColor = '#050b1c';
+    ctx.shadowBlur = 7;
+    text(ctx, 'KESTREL', anchorX, baseline, {
+      ...tagStyle, align: place.side === 'left' ? 'right' : 'left', color: INK.amber,
+    });
+    ctx.restore();
+    break;
+  }
 }
 
 function paintMap(ctx, art, state, hovered, tick) {
