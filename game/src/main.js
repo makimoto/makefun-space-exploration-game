@@ -1,3 +1,9 @@
+// main.js — mission control and the browser shell.
+// createMission() holds the whole game as a pure, fixed-step simulation: it
+// can be driven by the live input loop below, or replayed tick by tick by
+// shots.js to freeze the screenshot scenes. The shell (startGame) only
+// translates between the mission and the page: keys, clicks, the clock.
+
 import { createAudio } from './audio.js';
 import {
   COURSE_BUTTON, FLIGHT, FUEL, LOG, REPLAY_BUTTON, SCAN, SCAN_BUTTON, SITE_CARD,
@@ -15,35 +21,50 @@ import { distance, HOME, siteAt, siteById, SURVEY_SITES } from './starmap.js';
 
 const ICE_SITES = SURVEY_SITES.filter((site) => site.trait === 'ice');
 const STORM_SITES = SURVEY_SITES.filter((site) => site.trait === 'storm');
-const COAST = { x: 0, y: 0 };
+const NO_THRUST = { x: 0, y: 0 };
 
 export function createMission(emit = () => {}) {
   let state;
-  let warningTicks;
+  let lastWarningAt;
 
   function reset() {
     state = {
-      tick: 0, active: false, departed: false, debrief: null,
-      ship: createShip(), inventory: createInventory(), log: createLog(),
-      charted: new Set(), harvested: new Set(), storms: new Set(),
-      courseId: null, cardId: null, pulse: null, discovery: null, scanNoticeUntil: 0,
+      tick: 0,
+      active: false,
+      departed: false,
+      debrief: null,
+      ship: createShip(),
+      inventory: createInventory(),
+      log: createLog(),
+      charted: new Set(),
+      harvested: new Set(),
+      storms: new Set(),
+      courseId: null,
+      cardId: null,
+      pulse: null,
+      discovery: null,
+      scanNoticeUntil: 0,
     };
-    warningTicks = new Map();
+    lastWarningAt = new Map();
   }
 
+  // Every notable event goes to the ship's log and out to the shell (status
+  // line + audio cue) through the same door.
   function report(kind, message) {
     record(state, kind, message);
     emit(kind, message);
   }
 
-  function warn(key, message) {
-    const previous = warningTicks.get(key) ?? -Infinity;
+  // Repeatable warnings are throttled to one per second per key, so brushing
+  // a boundary cannot flood the log.
+  function warnThrottled(key, message) {
+    const previous = lastWarningAt.get(key) ?? -Infinity;
     if (state.tick - previous < TICKS_PER_SECOND) return;
-    warningTicks.set(key, state.tick);
+    lastWarningAt.set(key, state.tick);
     report('warning', message);
   }
 
-  function finish(reason, message) {
+  function conclude(reason, message) {
     state.ship.burn = 0;
     if (reason === 'docked') {
       state.ship.vx = 0;
@@ -64,23 +85,28 @@ export function createMission(emit = () => {}) {
   function scan(aimId) {
     if (state.debrief) return;
     if (!state.active) {
-      warn('docked', 'Thrust to launch Kestrel first.');
+      warnThrottled('docked', 'Thrust to launch Kestrel first.');
       return;
     }
-    const { status, target } = fireScan(state, aimId);
+    const outcome = fireScan(state, aimId);
     state.scanNoticeUntil = 0;
-    if (status === 'fired') emit('scan', `Pulse sent toward ${target.name}.`);
-    if (status === 'range') warn(`range-${target.id}`, `${target.name} is outside scan range.`);
-    if (status === 'surveyed') {
+    if (outcome.status === 'fired') emit('scan', `Pulse sent toward ${outcome.target.name}.`);
+    if (outcome.status === 'range') {
+      warnThrottled(`range-${outcome.target.id}`, `${outcome.target.name} is outside scan range.`);
+    }
+    if (outcome.status === 'surveyed') {
       state.scanNoticeUntil = state.tick + 2 * TICKS_PER_SECOND;
       emit('status', 'Already surveyed.');
     }
   }
 
-  function checkSites() {
+  // Site proximity effects, checked once per tick after movement: fuel-ice
+  // intake, and the ash storm's hull bite (once per approach, rearming only
+  // after Kestrel leaves its wider rearm radius).
+  function applySiteEffects() {
     for (const site of ICE_SITES) {
-      const fuel = collectIce(state, site);
-      if (fuel) report('refuel', `${site.name} intake · +${Math.round(fuel)} fuel`);
+      const gained = collectIce(state, site);
+      if (gained) report('refuel', `${site.name} intake · +${Math.round(gained)} fuel`);
     }
     for (const site of STORM_SITES) {
       const range = distance(state.ship, site);
@@ -92,11 +118,11 @@ export function createMission(emit = () => {}) {
     }
   }
 
-  function advance(direction = COAST) {
+  function advance(direction = NO_THRUST) {
     if (state.debrief) return;
     const thrusting = direction.x !== 0 || direction.y !== 0;
-    if (!state.active && !thrusting) return;
     if (!state.active) {
+      if (!thrusting) return;
       state.active = true;
       report('flight', 'Kestrel cleared Wayfarer Dock.');
     }
@@ -104,9 +130,9 @@ export function createMission(emit = () => {}) {
     state.tick += 1;
     const fuelBefore = state.inventory.fuel;
     const throttle = thrusting ? drawFuel(state.inventory) : 0;
-    const { hitBoundary, hitCorona } = advanceShip(state.ship, direction, throttle);
-    if (hitBoundary) warn('chart', 'Chart limit · drift deflected.');
-    if (hitCorona) {
+    const contact = advanceShip(state.ship, direction, throttle);
+    if (contact.hitBoundary) warnThrottled('chart', 'Chart limit · drift deflected.');
+    if (contact.hitCorona) {
       state.inventory.hull = Math.max(0, state.inventory.hull - STAR.coronaDamage);
       report('warning', `Wayfarer Star corona · −${STAR.coronaDamage}% hull · deflected outward.`);
     }
@@ -115,27 +141,35 @@ export function createMission(emit = () => {}) {
     }
 
     if (advanceScan(state)) emit('discovery', state.log[0].text);
-    checkSites();
+    applySiteEffects();
 
+    // End-of-mission arbitration, in priority order: a dead ship reports
+    // before a docking, a docking before an empty tank, and the clock last.
     const homeRange = distance(state.ship, HOME);
     if (homeRange > FLIGHT.departureRadius) state.departed = true;
-    if (state.inventory.hull === 0) finish('lost', 'Hull failed · expedition archived.');
-    else if (state.departed && homeRange <= FLIGHT.dockingRadius) finish('docked', 'Docked at Wayfarer · survey filed.');
-    else if (state.inventory.fuel === 0) finish('lost', 'Tank dry · expedition lost.');
-    else if (state.tick >= SOL_LIMIT * TICKS_PER_SOL) finish('expired', 'Sol 30 reached · survey filed.');
-    else if (state.tick === (SOL_LIMIT - 2) * TICKS_PER_SOL) {
-      report('warning', 'Two sols remain on the mission clock.');
-    }
+    if (state.inventory.hull === 0) conclude('lost', 'Hull failed · expedition archived.');
+    else if (state.departed && homeRange <= FLIGHT.dockingRadius) conclude('docked', 'Docked at Wayfarer · survey filed.');
+    else if (state.inventory.fuel === 0) conclude('lost', 'Tank dry · expedition lost.');
+    else if (state.tick >= SOL_LIMIT * TICKS_PER_SOL) conclude('expired', 'Sol 30 reached · survey filed.');
+    else if (state.tick === (SOL_LIMIT - 2) * TICKS_PER_SOL) report('warning', 'Two sols remain on the mission clock.');
   }
 
   reset();
-  return { get state() { return state; }, reset, setCourse, scan, advance };
+  return {
+    get state() { return state; },
+    reset,
+    setCourse,
+    scan,
+    advance,
+  };
 }
+
+// ---- the browser shell ----
 
 function startGame(canvas, status) {
   const params = new URLSearchParams(window.location.search);
-  const seed = Number(params.get('seed') || 1);
-  const renderer = createRenderer(canvas, Number.isFinite(seed) ? seed : 1);
+  const seedParam = Number(params.get('seed') || 1);
+  const renderer = createRenderer(canvas, Number.isFinite(seedParam) ? seedParam : 1);
   const audio = createAudio();
   const input = createInput(canvas, renderer.toLogical, audio.unlock);
   const mission = createMission((kind, message) => {
@@ -166,41 +200,49 @@ function startGame(canvas, status) {
     if (status) status.textContent = 'Kestrel is ready at Wayfarer Dock.';
   }
 
-  function handle(action) {
+  function handleAction(action) {
     const state = mission.state;
     const { point } = action;
-    if (state.debrief && (action.type === 'restart' || (action.type === 'click' && contains(REPLAY_BUTTON, point)))) {
+    const wantsRestart = action.type === 'restart'
+      || (action.type === 'click' && contains(REPLAY_BUTTON, point));
+    if (state.debrief && wantsRestart) {
       restart();
       return;
     }
     if (frozen) return;
     if (action.type === 'scroll' && contains(LOG, point)) {
-      const max = Math.max(0, state.log.length - LOG.visible);
-      logOffset = Math.min(max, Math.max(0, logOffset + action.delta));
+      const maxOffset = Math.max(0, state.log.length - LOG.visible);
+      logOffset = Math.min(maxOffset, Math.max(0, logOffset + action.delta));
     }
     if (state.debrief) return;
 
     if (action.type === 'scan') {
-      const aim = point && !(state.cardId && contains(SITE_CARD, point)) ? siteAt(point) : null;
+      const overCard = state.cardId && contains(SITE_CARD, point);
+      const aim = point && !overCard ? siteAt(point) : null;
       mission.scan(aim?.id);
-    } else if (action.type === 'click' && point) {
-      if (contains(SCAN_BUTTON, point)) mission.scan();
-      else if (state.cardId && contains(SITE_CARD, point)) {
-        if (contains(COURSE_BUTTON, point)) mission.setCourse(state.cardId);
-      } else {
-        const site = siteAt(point);
-        if (!site) return;
-        mission.setCourse(site.id);
-        if (state.active && site.trait && distance(state.ship, site) <= SCAN.range) mission.scan(site.id);
-      }
+      return;
+    }
+    if (action.type !== 'click' || !point) return;
+    if (contains(SCAN_BUTTON, point)) {
+      mission.scan();
+    } else if (state.cardId && contains(SITE_CARD, point)) {
+      if (contains(COURSE_BUTTON, point)) mission.setCourse(state.cardId);
+    } else {
+      const site = siteAt(point);
+      if (!site) return;
+      mission.setCourse(site.id);
+      // A click on an in-range charted-or-not site doubles as its scan.
+      if (state.active && site.trait && distance(state.ship, site) <= SCAN.range) mission.scan(site.id);
     }
   }
 
   function frame(time) {
-    const elapsed = previousTime === undefined || document.hidden ? 0 : Math.min(0.1, (time - previousTime) / 1000);
+    const elapsed = previousTime === undefined || document.hidden
+      ? 0
+      : Math.min(0.1, (time - previousTime) / 1000);
     previousTime = time;
-    const logLength = mission.state.log.length;
-    for (const action of input.takeActions()) handle(action);
+    const logLengthBefore = mission.state.log.length;
+    for (const action of input.takeActions()) handleAction(action);
     if (!frozen && !document.hidden) {
       accumulator += elapsed;
       ambientTick += elapsed * TICKS_PER_SECOND;
@@ -209,20 +251,20 @@ function startGame(canvas, status) {
         mission.advance(direction);
         accumulator -= STEP;
       }
-      if (mission.state.log.length !== logLength) logOffset = 0;
+      if (mission.state.log.length !== logLengthBefore) logOffset = 0;
       audio.engine(mission.state.ship.burn > 0);
       paint();
     }
     window.requestAnimationFrame(frame);
   }
 
-  function resize() {
+  function onResize() {
     renderer.resize();
     paint();
   }
 
-  resize();
-  window.addEventListener('resize', resize);
+  onResize();
+  window.addEventListener('resize', onResize);
   if (frozen) window.__SHOT_READY__ = true;
   else if (status) status.textContent = 'Kestrel is ready at Wayfarer Dock.';
   window.requestAnimationFrame(frame);
