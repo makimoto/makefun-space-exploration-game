@@ -1,0 +1,45 @@
+# KESTREL DRIFT
+
+[![GitHub stars](https://img.shields.io/github/stars/makimoto/makefun-space-exploration-game)](https://github.com/makimoto/makefun-space-exploration-game/stargazers)
+[![Open issues](https://img.shields.io/github/issues/makimoto/makefun-space-exploration-game)](https://github.com/makimoto/makefun-space-exploration-game/issues)
+[![Last commit](https://img.shields.io/github/last-commit/makimoto/makefun-space-exploration-game)](https://github.com/makimoto/makefun-space-exploration-game/commits)
+
+Pilot Kestrel from Wayfarer Dock, survey a single star system, and bring home what you find. The map, flight instruments, and ship's log stay in view throughout the expedition.
+
+## How to play
+
+Run `node serve.ts` with Node.js 22 or later, then open the game in a desktop browser. [Play locally](http://localhost:8080)
+
+Thrust to launch and start the clock. Kestrel keeps drifting when you let go, and the star bends your trajectory. Use short burns and counter-thrust to leave fuel for the return leg.
+
+Scan a site within 122 chart units to reveal its trait. After discovering Rime's fuel ice, fly inside its intake ring to collect up to 40 fuel. Survey the outer sites for the largest rewards.
+
+Fly back within docking range of Wayfarer Dock to file your survey, or keep exploring until Sol 30. Your grade comes from DATA + SALVAGE + SCIENCE − elapsed SOLS.
+
+## Controls
+
+| Control | Action |
+| --- | --- |
+| WASD or arrow keys | Thrust in the desired direction. Release to coast. |
+| Click a site | Mark a course. If the site is in scan range, fire a pulse. |
+| Space or Scan button | Scan a nearby site or an in-range course target. Point at a site and press Space to aim directly. |
+| Set course on a site card | Mark that site as the course target. |
+| Mouse wheel over the ship's log | Review older entries. |
+| Enter or the debrief button | Fly again after debrief. |
+
+## Sites and traits
+
+| Site | Body | Scan trait | Result |
+| --- | --- | --- | --- |
+| Wayfarer Dock | Home station | — | Launch and return for debrief. |
+| Nacre | Teal ocean world | RUINS | +12 DATA |
+| Rook Belt | Asteroid cluster | ORE VEIN | +4 SALVAGE |
+| Vesper | Ringed gas giant | EMPTY | No survey returns. |
+| Rime | Ice moon | FUEL ICE | Up to +40 FUEL when collected after scanning. |
+| Cinder | Cracked lava world | STORM | Entering the ash storm costs 18% HULL. |
+| Pale Signal | Derelict beacon | RUINS | Relic yields +22 DATA and +10 SALVAGE. |
+| Verdancy | Rust desert world | GARDEN | Living oasis yields +30 SCIENCE. |
+
+## License
+
+Released under the MIT License. [LICENSE](LICENSE)

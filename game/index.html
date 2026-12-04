@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KESTREL DRIFT</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <canvas id="game" aria-label="Kestrel Drift flight console" aria-describedby="instructions" tabindex="0"></canvas>
+  <p id="instructions" class="visually-hidden">Launch and thrust with WASD or the arrow keys. Click a site to mark a course and scan it if in range, or press Space to scan a nearby site. Return to Wayfarer Dock by Sol 30. After the debrief, press Enter to fly again.</p>
+  <p id="status" class="visually-hidden" role="status" aria-live="polite"></p>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
