@@ -1,5 +1,9 @@
 # KESTREL DRIFT
 
+[![make.fun · best-space-exploration-game-20261204-1200](https://make.fun/badge/best-space-exploration-game-20261204-1200.svg)](https://make.fun/bounty/best-space-exploration-game-20261204-1200?utm_source=github&utm_medium=readme&utm_campaign=best-space-exploration-game-20261204-1200)
+[![rank](https://make.fun/badge/best-space-exploration-game-20261204-1200/makimoto/makefun-space-exploration-game/rank.svg)](https://make.fun/bounty/best-space-exploration-game-20261204-1200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-space-exploration-game-20261204-1200)
+[![reward](https://make.fun/badge/best-space-exploration-game-20261204-1200/makimoto/makefun-space-exploration-game/reward.svg)](https://make.fun/bounty/best-space-exploration-game-20261204-1200?utm_source=github&utm_medium=readme&utm_campaign=best-space-exploration-game-20261204-1200)
+
 [![GitHub stars](https://img.shields.io/github/stars/makimoto/makefun-space-exploration-game)](https://github.com/makimoto/makefun-space-exploration-game/stargazers)
 [![Open issues](https://img.shields.io/github/issues/makimoto/makefun-space-exploration-game)](https://github.com/makimoto/makefun-space-exploration-game/issues)
 [![Last commit](https://img.shields.io/github/last-commit/makimoto/makefun-space-exploration-game)](https://github.com/makimoto/makefun-space-exploration-game/commits)
